@@ -56,6 +56,7 @@ const uint32_t REMOVE_EVENT_ID = 0;
 const uint32_t HAS_EVENT_ID = 100;
 const int64_t HAS_EVENT_PARAM = 1000;
 const uint32_t INSERT_DELAY = 10;
+const size_t DATE_TIME_LENGTH = 19;  // Length of "yyyy-mm-dd hh:mm:ss" in the dump content
 bool isDump = false;
 
 std::atomic<bool> eventRan(false);
@@ -3116,4 +3117,106 @@ HWTEST_F(LibEventHandlerEventQueueTest, SetVsyncFirstForceEnableTimeTest_001, Te
     EXPECT_EQ(queue.vsyncPolicy_, VsyncPolicy::VSYNC_FIRST_WITHOUT_DEFAULT_BARRIER);
     queue.SetVsyncFirstForceEnableTime(false, timeout);
     EXPECT_EQ(queue.vsyncFirstForceEnableEndTime_, 0);
+}
+
+/*
+ * @tc.name: DumpCurrentRunning_001
+ * @tc.desc: check the handle time of the current running task named vSyncTask is its send time
+ * @tc.type: FUNC
+ */
+HWTEST_F(LibEventHandlerEventQueueTest, DumpCurrentRunning_001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. record a task named vSyncTask whose send time and handle time are different as the
+     *            current running event, then dump it.
+     * @tc.expected: step1. the handle time in the dump content is the send time of the event.
+     */
+    EventQueueBase queue(EventLockType::STANDARD);
+    auto handler = std::make_shared<EventHandler>();
+    auto event = InnerEvent::Get([]() {}, "vSyncTask");
+    ASSERT_NE(nullptr, event);
+    event->SetOwner(handler);
+    auto sendTime = InnerEvent::Clock::now() - std::chrono::hours(1);
+    event->SetSendTime(sendTime);
+    event->SetHandleTime(InnerEvent::Clock::now());
+    queue.currentRunningEvent_ = CurrentRunningEvent(InnerEvent::Clock::now(), event);
+    std::string result = queue.DumpCurrentRunning();
+    // The milliseconds are ignored, as they may be different by 1 between two conversions of the same time.
+    std::string expectedTime = InnerEvent::DumpTimeToString(sendTime).substr(0, DATE_TIME_LENGTH);
+    EXPECT_NE(std::string::npos, result.find(", handle time = " + expectedTime));
+}
+
+/*
+ * @tc.name: DumpCurrentRunning_002
+ * @tc.desc: check the handle time of the current running task named testTask is its handle time
+ * @tc.type: FUNC
+ */
+HWTEST_F(LibEventHandlerEventQueueTest, DumpCurrentRunning_002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. record a task named testTask whose send time and handle time are different as the
+     *            current running event, then dump it.
+     * @tc.expected: step1. the handle time in the dump content is the handle time of the event.
+     */
+    EventQueueBase queue(EventLockType::STANDARD);
+    auto handler = std::make_shared<EventHandler>();
+    auto event = InnerEvent::Get([]() {}, "testTask");
+    ASSERT_NE(nullptr, event);
+    event->SetOwner(handler);
+    event->SetSendTime(InnerEvent::Clock::now() - std::chrono::hours(1));
+    auto handleTime = InnerEvent::Clock::now();
+    event->SetHandleTime(handleTime);
+    queue.currentRunningEvent_ = CurrentRunningEvent(InnerEvent::Clock::now(), event);
+    std::string result = queue.DumpCurrentRunning();
+    // The milliseconds are ignored, as they may be different by 1 between two conversions of the same time.
+    std::string expectedTime = InnerEvent::DumpTimeToString(handleTime).substr(0, DATE_TIME_LENGTH);
+    EXPECT_NE(std::string::npos, result.find(", handle time = " + expectedTime));
+}
+
+/*
+ * @tc.name: HistoryQueueDump_001
+ * @tc.desc: check the handle time of the history task named vSyncTask is its send time
+ * @tc.type: FUNC
+ */
+HWTEST_F(LibEventHandlerEventQueueTest, HistoryQueueDump_001, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. dump a history task named vSyncTask whose send time and handle time are different.
+     * @tc.expected: step1. the handle time in the dump content is the send time of the event.
+     */
+    EventQueueBase queue(EventLockType::STANDARD);
+    EventQueueBase::HistoryEvent historyEvent;
+    historyEvent.hasTask = true;
+    historyEvent.taskName = "vSyncTask";
+    auto sendTime = InnerEvent::Clock::now() - std::chrono::hours(1);
+    historyEvent.sendTime = sendTime;
+    historyEvent.handleTime = InnerEvent::Clock::now();
+    std::string result = queue.HistoryQueueDump(historyEvent);
+    // The milliseconds are ignored, as they may be different by 1 between two conversions of the same time.
+    std::string expectedTime = InnerEvent::DumpTimeToString(sendTime).substr(0, DATE_TIME_LENGTH);
+    EXPECT_NE(std::string::npos, result.find(", handle time = " + expectedTime));
+}
+
+/*
+ * @tc.name: HistoryQueueDump_002
+ * @tc.desc: check the handle time of the history task named testTask is its handle time
+ * @tc.type: FUNC
+ */
+HWTEST_F(LibEventHandlerEventQueueTest, HistoryQueueDump_002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. dump a history task named testTask whose send time and handle time are different.
+     * @tc.expected: step1. the handle time in the dump content is the handle time of the event.
+     */
+    EventQueueBase queue(EventLockType::STANDARD);
+    EventQueueBase::HistoryEvent historyEvent;
+    historyEvent.hasTask = true;
+    historyEvent.taskName = "testTask";
+    historyEvent.sendTime = InnerEvent::Clock::now() - std::chrono::hours(1);
+    auto handleTime = InnerEvent::Clock::now();
+    historyEvent.handleTime = handleTime;
+    std::string result = queue.HistoryQueueDump(historyEvent);
+    // The milliseconds are ignored, as they may be different by 1 between two conversions of the same time.
+    std::string expectedTime = InnerEvent::DumpTimeToString(handleTime).substr(0, DATE_TIME_LENGTH);
+    EXPECT_NE(std::string::npos, result.find(", handle time = " + expectedTime));
 }

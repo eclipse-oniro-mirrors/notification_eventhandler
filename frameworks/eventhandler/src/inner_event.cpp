@@ -258,7 +258,8 @@ std::string InnerEvent::Dump()
     if (!owner_.expired()) {
         content.append("send thread = " + std::to_string(senderKernelThreadId_));
         content.append(", send time = " + DumpTimeToString(sendTime_));
-        content.append(", handle time = " + DumpTimeToString(handleTime_));
+        const auto &handleTime = (HasTask() && taskName_ == "vSyncTask") ? sendTime_ : handleTime_;
+        content.append(", handle time = " + DumpTimeToString(handleTime));
         if (HasTask()) {
             content.append(", task name = " + taskName_);
         } else {

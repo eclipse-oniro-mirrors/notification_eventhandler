@@ -754,7 +754,9 @@ std::string EventQueueBase::DumpCurrentRunning()
         if (!currentRunningEvent_.owner_.expired()) {
             content.append("send thread = " + std::to_string(currentRunningEvent_.senderKernelThreadId_));
             content.append(", send time = " + InnerEvent::DumpTimeToString(currentRunningEvent_.sendTime_));
-            content.append(", handle time = " + InnerEvent::DumpTimeToString(currentRunningEvent_.handleTime_));
+            const auto &handleTime = (currentRunningEvent_.hasTask_ && currentRunningEvent_.taskName_ == "vSyncTask") ?
+                currentRunningEvent_.sendTime_ : currentRunningEvent_.handleTime_;
+            content.append(", handle time = " + InnerEvent::DumpTimeToString(handleTime));
             content.append(", trigger time = " + InnerEvent::DumpTimeToString(currentRunningEvent_.triggerTime_));
             if (currentRunningEvent_.hasTask_) {
                 content.append(", task name = " + currentRunningEvent_.taskName_);
@@ -987,7 +989,9 @@ std::string EventQueueBase::HistoryQueueDump(const HistoryEvent &historyEvent)
     content.append("Event { ");
     content.append("send thread = " + std::to_string(historyEvent.senderKernelThreadId));
     content.append(", send time = " + InnerEvent::DumpTimeToString(historyEvent.sendTime));
-    content.append(", handle time = " + InnerEvent::DumpTimeToString(historyEvent.handleTime));
+    const auto &handleTime = (historyEvent.hasTask && historyEvent.taskName == "vSyncTask") ?
+        historyEvent.sendTime : historyEvent.handleTime;
+    content.append(", handle time = " + InnerEvent::DumpTimeToString(handleTime));
     content.append(", trigger time = " + InnerEvent::DumpTimeToString(historyEvent.triggerTime));
 
     if (historyEvent.completeTime == InnerEvent::TimePoint::max()) {
