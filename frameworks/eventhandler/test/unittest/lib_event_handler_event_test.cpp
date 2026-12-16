@@ -13,9 +13,11 @@
  * limitations under the License.
  */
 
+#include <chrono>
 #include <gtest/gtest.h>
 
 #include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "event_handler.h"
@@ -31,6 +33,7 @@ using namespace testing::ext;
 using namespace OHOS::AppExecFwk;
 namespace {
 const size_t MAX_POOL_SIZE = 64;
+const size_t DATE_TIME_LENGTH = 19;  // Length of "yyyy-mm-dd hh:mm:ss" in the dump content
 }
 
 typedef void (*FileFDCallback)(int32_t filedescriptor);
@@ -461,6 +464,54 @@ HWTEST_F(LibEventHandlerEventTest, Dump001, TestSize.Level1)
     std::string result = event->Dump();
     EXPECT_EQ("Event { No handler }\n", result);
     EXPECT_EQ(runner->GetCurrentEventQueue(), nullptr);
+}
+
+/*
+ * @tc.name: Dump002
+ * @tc.desc: check the handle time in the dump content is the send time when the task name is vSyncTask
+ * @tc.type: FUNC
+ */
+HWTEST_F(LibEventHandlerEventTest, Dump002, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. dump a task named vSyncTask whose send time and handle time are different.
+     * @tc.expected: step1. the handle time in the dump content is the send time of the event.
+     */
+    auto handler = std::make_shared<EventHandler>();
+    auto event = InnerEvent::Get([]() {}, "vSyncTask");
+    ASSERT_NE(nullptr, event);
+    event->SetOwner(handler);
+    auto sendTime = InnerEvent::Clock::now() - std::chrono::hours(1);
+    event->SetSendTime(sendTime);
+    event->SetHandleTime(InnerEvent::Clock::now());
+    std::string result = event->Dump();
+    // The milliseconds are ignored, as they may be different by 1 between two conversions of the same time.
+    std::string expectedTime = InnerEvent::DumpTimeToString(sendTime).substr(0, DATE_TIME_LENGTH);
+    EXPECT_NE(std::string::npos, result.find(", handle time = " + expectedTime));
+}
+
+/*
+ * @tc.name: Dump003
+ * @tc.desc: check the handle time in the dump content is the handle time when the task name is not vSyncTask
+ * @tc.type: FUNC
+ */
+HWTEST_F(LibEventHandlerEventTest, Dump003, TestSize.Level1)
+{
+    /**
+     * @tc.steps: step1. dump a task named testTask whose send time and handle time are different.
+     * @tc.expected: step1. the handle time in the dump content is the handle time of the event.
+     */
+    auto handler = std::make_shared<EventHandler>();
+    auto event = InnerEvent::Get([]() {}, "testTask");
+    ASSERT_NE(nullptr, event);
+    event->SetOwner(handler);
+    event->SetSendTime(InnerEvent::Clock::now() - std::chrono::hours(1));
+    auto handleTime = InnerEvent::Clock::now();
+    event->SetHandleTime(handleTime);
+    std::string result = event->Dump();
+    // The milliseconds are ignored, as they may be different by 1 between two conversions of the same time.
+    std::string expectedTime = InnerEvent::DumpTimeToString(handleTime).substr(0, DATE_TIME_LENGTH);
+    EXPECT_NE(std::string::npos, result.find(", handle time = " + expectedTime));
 }
 
 /*
